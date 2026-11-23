@@ -1,6 +1,6 @@
-load("@rules_proto_grpc_java//:defs.bzl", "java_grpc_library")
 load("@com_google_protobuf//bazel:java_proto_library.bzl", "java_proto_library")
 load("@rules_java//java:defs.bzl", "java_binary", "java_import", "java_library", "java_test")
+load("@rules_proto_grpc_java//:defs.bzl", "java_grpc_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -62,9 +62,11 @@ java_library(
         "@tink_java//src/main/java/com/google/crypto/tink:key_templates",
         "@tink_java//src/main/java/com/google/crypto/tink:mac",
         "@tink_java//src/main/java/com/google/crypto/tink:parameters",
+        "@tink_java//src/main/java/com/google/crypto/tink:prehash",
         "@tink_java//src/main/java/com/google/crypto/tink:public_key_sign",
         "@tink_java//src/main/java/com/google/crypto/tink:public_key_verify",
         "@tink_java//src/main/java/com/google/crypto/tink:registry_cluster",
+        "@tink_java//src/main/java/com/google/crypto/tink:sign_prehash",
         "@tink_java//src/main/java/com/google/crypto/tink:streaming_aead",
         "@tink_java//src/main/java/com/google/crypto/tink:tink_json_proto_keyset_format",
         "@tink_java//src/main/java/com/google/crypto/tink:tink_proto_keyset_format",
@@ -210,8 +212,10 @@ java_test(
         "@tink_java//src/main/java/com/google/crypto/tink:tink_proto_parameters_format",
         "@tink_java//src/main/java/com/google/crypto/tink/hybrid:hybrid_config_2026",
         "@tink_java//src/main/java/com/google/crypto/tink/hybrid:predefined_hybrid_parameters",
+        "@tink_java//src/main/java/com/google/crypto/tink/signature:ml_dsa_parameters",
         "@tink_java//src/main/java/com/google/crypto/tink/signature:predefined_signature_parameters",
         "@tink_java//src/main/java/com/google/crypto/tink/signature:signature_config_2026",
+        "@tink_java//src/main/java/com/google/crypto/tink/signature/internal:ml_dsa_prehash_conscrypt",
     ],
 )
 

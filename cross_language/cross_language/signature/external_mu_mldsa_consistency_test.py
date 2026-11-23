@@ -26,6 +26,7 @@ from typing import List
 from absl.testing import absltest
 import tink
 
+from cross_language.signature import external_mu_mldsa_support
 from cross_language.signature import mldsa_keys
 from cross_language.util import _primitives
 from cross_language.util import testing_servers
@@ -39,11 +40,9 @@ def tearDownModule():
   testing_servers.stop()
 
 
-# Languages that support External Mu ML-DSA (Prehash and SignPrehash).
-SUPPORTED_LANGUAGES = ['cc', 'go', 'python']
-UNSUPPORTED_LANGUAGES = ['java']
-
-# Languages that also support ChunkedPrehash.
+# Languages that support ChunkedPrehash. Languages that support Prehash and
+# SignPrehash are given by external_mu_mldsa_support, since Java's support
+# depends on the Conscrypt version it uses.
 CHUNKED_PREHASH_SUPPORTED_LANGUAGES = ['cc']
 CHUNKED_PREHASH_UNSUPPORTED_LANGUAGES = ['go', 'java', 'python']
 
@@ -78,9 +77,9 @@ class ExternalMuMlDsaConsistencyTest(absltest.TestCase):
 
   def test_3way_external_mu_mldsa_consistency(self):
     for key in mldsa_keys.external_mu_mldsa_private_keys():
-      for lang1 in SUPPORTED_LANGUAGES:
-        for lang2 in SUPPORTED_LANGUAGES:
-          for lang3 in SUPPORTED_LANGUAGES:
+      for lang1 in external_mu_mldsa_support.supported_languages():
+        for lang2 in external_mu_mldsa_support.supported_languages():
+          for lang3 in external_mu_mldsa_support.supported_languages():
             with self.subTest(f'{lang1}->{lang2}->{lang3}: {key}'):
               private_keyset = key.as_serialized_keyset()
               public_keyset = testing_servers.public_keyset(
@@ -104,8 +103,8 @@ class ExternalMuMlDsaConsistencyTest(absltest.TestCase):
     """Chunked prehash in lang1, sign in lang2, verify in lang3."""
     for key in mldsa_keys.external_mu_mldsa_private_keys():
       for lang1 in CHUNKED_PREHASH_SUPPORTED_LANGUAGES:
-        for lang2 in SUPPORTED_LANGUAGES:
-          for lang3 in SUPPORTED_LANGUAGES:
+        for lang2 in external_mu_mldsa_support.supported_languages():
+          for lang3 in external_mu_mldsa_support.supported_languages():
             with self.subTest(f'{lang1}->{lang2}->{lang3}: {key}'):
               private_keyset = key.as_serialized_keyset()
               public_keyset = testing_servers.public_keyset(
@@ -131,7 +130,7 @@ class ExternalMuMlDsaConsistencyTest(absltest.TestCase):
     """The chunked prehash in lang1 equals the prehash computed in lang2."""
     for key in mldsa_keys.external_mu_mldsa_private_keys():
       for lang1 in CHUNKED_PREHASH_SUPPORTED_LANGUAGES:
-        for lang2 in SUPPORTED_LANGUAGES:
+        for lang2 in external_mu_mldsa_support.supported_languages():
           with self.subTest(f'{lang1}->{lang2}: {key}'):
             private_keyset = key.as_serialized_keyset()
             public_keyset = testing_servers.public_keyset(lang1, private_keyset)
@@ -153,7 +152,7 @@ class ExternalMuMlDsaConsistencyTest(absltest.TestCase):
     for key in mldsa_keys.external_mu_mldsa_private_keys():
       private_keyset = key.as_serialized_keyset()
       public_keyset = testing_servers.public_keyset('cc', private_keyset)
-      for lang in UNSUPPORTED_LANGUAGES:
+      for lang in external_mu_mldsa_support.unsupported_languages():
         with self.subTest(f'Prehash in {lang}'):
           with self.assertRaises(tink.TinkError):
             testing_servers.remote_primitive(

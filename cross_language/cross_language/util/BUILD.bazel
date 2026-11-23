@@ -90,6 +90,7 @@ py_test(
         ":testing_api_python_library",
         ":testing_servers",
         requirement("absl-py"),
+        "//cross_language/signature:external_mu_mldsa_support",
         "//cross_language/signature:mldsa_keys",
         "//cross_language/util/test_keys",
         "@org_python_pypi_portpicker//:portpicker",

@@ -33,6 +33,7 @@ from tink import streaming_aead
 
 from tink.proto import prf_based_deriver_pb2
 from tink.proto import tink_pb2
+from cross_language.signature import external_mu_mldsa_support
 from cross_language.signature import mldsa_keys
 from cross_language.util import _primitives
 from cross_language.util import key_util
@@ -424,8 +425,12 @@ class TestingServersTest(parameterized.TestCase):
       stub = testing_servers._ts.sign_prehash_stub(lang)
       self.assertIsNotNone(stub)
 
-  @parameterized.parameters(['cc', 'go', 'python'])
+  @parameterized.parameters(['cc', 'go', 'java', 'python'])
   def test_prehash_and_prehash_signer(self, lang):
+    # Java's support depends on the Conscrypt version; see
+    # external_mu_mldsa_support.
+    if lang not in external_mu_mldsa_support.supported_languages():
+      self.skipTest(f'External Mu ML-DSA is not supported in {lang}')
     key = next(mldsa_keys.external_mu_mldsa_private_keys())
     private_keyset = key.as_serialized_keyset()
     public_keyset = testing_servers.public_keyset(lang, private_keyset)
@@ -445,6 +450,10 @@ class TestingServersTest(parameterized.TestCase):
 
   @parameterized.parameters(['java'])
   def test_prehash_and_prehash_signer_unsupported(self, lang):
+    # Java's support depends on the Conscrypt version; see
+    # external_mu_mldsa_support.
+    if lang not in external_mu_mldsa_support.unsupported_languages():
+      self.skipTest(f'External Mu ML-DSA is supported in {lang}')
     key = next(mldsa_keys.external_mu_mldsa_private_keys())
     private_keyset = key.as_serialized_keyset()
     public_keyset = testing_servers.public_keyset('cc', private_keyset)

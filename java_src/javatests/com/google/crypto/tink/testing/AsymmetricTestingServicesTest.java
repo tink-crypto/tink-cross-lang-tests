@@ -24,8 +24,10 @@ import static org.junit.Assert.assertThrows;
 import com.google.crypto.tink.TinkProtoParametersFormat;
 import com.google.crypto.tink.hybrid.HybridConfig2026;
 import com.google.crypto.tink.hybrid.PredefinedHybridParameters;
+import com.google.crypto.tink.signature.MlDsaParameters;
 import com.google.crypto.tink.signature.PredefinedSignatureParameters;
 import com.google.crypto.tink.signature.SignatureConfig2026;
+import com.google.crypto.tink.signature.internal.MlDsaPrehashConscrypt;
 import com.google.crypto.tink.testing.proto.AnnotatedKeyset;
 import com.google.crypto.tink.testing.proto.ComputeChunkedPrehashRequest;
 import com.google.crypto.tink.testing.proto.ComputeChunkedPrehashResponse;
@@ -556,53 +558,174 @@ public final class AsymmetricTestingServicesTest {
   }
 
   @Test
-  public void signPrehashCreatePrehash_returnsError() throws Exception {
-    CreationResponse response =
+  public void signPrehashCreatePrehashAndPrehashSigner_success() throws Exception {
+    byte[] template =
+        TinkProtoParametersFormat.serialize(
+            MlDsaParameters.create(
+                MlDsaParameters.MlDsaInstance.ML_DSA_65,
+                MlDsaParameters.Variant.NO_PREFIX_WITH_PREHASH_ID),
+            SignatureConfig2026.get());
+    KeysetGenerateResponse genResponse = generateKeyset(keysetStub, template);
+    assertThat(genResponse.getErr()).isEmpty();
+    KeysetPublicResponse pubResponse =
+        publicKeyset(keysetStub, genResponse.getKeyset().toByteArray());
+    assertThat(pubResponse.getErr()).isEmpty();
+
+    CreationResponse prehashResponse =
         signPrehashStub.createPrehash(
             CreationRequest.newBuilder()
                 .setAnnotatedKeyset(
                     AnnotatedKeyset.newBuilder()
-                        .setSerializedKeyset(ByteString.copyFrom("some keyset", UTF_8)))
+                        .setSerializedKeyset(pubResponse.getPublicKeyset())
+                        .build())
                 .build());
-    assertThat(response.getErr()).contains("Unimplemented in Java");
-  }
-
-  @Test
-  public void signPrehashCreatePrehashSigner_returnsError() throws Exception {
-    CreationResponse response =
+    CreationResponse signerResponse =
         signPrehashStub.createPrehashSigner(
             CreationRequest.newBuilder()
                 .setAnnotatedKeyset(
                     AnnotatedKeyset.newBuilder()
-                        .setSerializedKeyset(ByteString.copyFrom("some keyset", UTF_8)))
+                        .setSerializedKeyset(genResponse.getKeyset())
+                        .build())
                 .build());
-    assertThat(response.getErr()).contains("Unimplemented in Java");
+
+    // Prehash and SignPrehash for ML-DSA need a Conscrypt version which supports External Mu
+    // ML-DSA, including the SHAKE256-512 digest. The released Conscrypt versions, which the
+    // open-source build of the testing server uses, don't support it yet (b/458349867). With such a
+    // Conscrypt version, creating the primitives must fail.
+    if (!MlDsaPrehashConscrypt.isSupported()) {
+      assertThat(prehashResponse.getErr()).isNotEmpty();
+      assertThat(signerResponse.getErr()).isNotEmpty();
+      return;
+    }
+    assertThat(prehashResponse.getErr()).isEmpty();
+    assertThat(signerResponse.getErr()).isEmpty();
   }
 
   @Test
-  public void signPrehashComputePrehash_returnsError() throws Exception {
+  public void signPrehashCreatePrehashAndPrehashSigner_failsForUnsupportedKey() throws Exception {
+    byte[] template =
+        TinkProtoParametersFormat.serialize(
+            PredefinedSignatureParameters.ECDSA_P256, SignatureConfig2026.get());
+    KeysetGenerateResponse genResponse = generateKeyset(keysetStub, template);
+    assertThat(genResponse.getErr()).isEmpty();
+    KeysetPublicResponse pubResponse =
+        publicKeyset(keysetStub, genResponse.getKeyset().toByteArray());
+    assertThat(pubResponse.getErr()).isEmpty();
+
+    CreationResponse prehashResponse =
+        signPrehashStub.createPrehash(
+            CreationRequest.newBuilder()
+                .setAnnotatedKeyset(
+                    AnnotatedKeyset.newBuilder()
+                        .setSerializedKeyset(pubResponse.getPublicKeyset())
+                        .build())
+                .build());
+    assertThat(prehashResponse.getErr()).isNotEmpty();
+    CreationResponse signerResponse =
+        signPrehashStub.createPrehashSigner(
+            CreationRequest.newBuilder()
+                .setAnnotatedKeyset(
+                    AnnotatedKeyset.newBuilder()
+                        .setSerializedKeyset(genResponse.getKeyset())
+                        .build())
+                .build());
+    assertThat(signerResponse.getErr()).isNotEmpty();
+  }
+
+  @Test
+  public void signPrehashCreatePrehashAndPrehashSigner_failsOnBadKeyset() throws Exception {
+    CreationRequest request =
+        CreationRequest.newBuilder()
+            .setAnnotatedKeyset(
+                AnnotatedKeyset.newBuilder()
+                    .setSerializedKeyset(ByteString.copyFromUtf8("bad keyset"))
+                    .build())
+            .build();
+    assertThat(signPrehashStub.createPrehash(request).getErr()).isNotEmpty();
+    assertThat(signPrehashStub.createPrehashSigner(request).getErr()).isNotEmpty();
+  }
+
+  @Test
+  public void signPrehashComputeAndSignPrehash_signatureVerifies() throws Exception {
+    byte[] template =
+        TinkProtoParametersFormat.serialize(
+            MlDsaParameters.create(
+                MlDsaParameters.MlDsaInstance.ML_DSA_65,
+                MlDsaParameters.Variant.NO_PREFIX_WITH_PREHASH_ID),
+            SignatureConfig2026.get());
+    byte[] data = "The quick brown fox jumps over the lazy dog".getBytes(UTF_8);
+
+    KeysetGenerateResponse genResponse = generateKeyset(keysetStub, template);
+    assertThat(genResponse.getErr()).isEmpty();
+    KeysetPublicResponse pubResponse =
+        publicKeyset(keysetStub, genResponse.getKeyset().toByteArray());
+    assertThat(pubResponse.getErr()).isEmpty();
+
+    ComputePrehashResponse prehashResponse =
+        signPrehashStub.computePrehash(
+            ComputePrehashRequest.newBuilder()
+                .setPublicAnnotatedKeyset(
+                    AnnotatedKeyset.newBuilder()
+                        .setSerializedKeyset(pubResponse.getPublicKeyset())
+                        .build())
+                .setData(ByteString.copyFrom(data))
+                .build());
+    // Computing the prehash fails if Conscrypt doesn't support External Mu ML-DSA, which is the
+    // case for the released Conscrypt versions used in the open-source build (b/458349867).
+    if (!MlDsaPrehashConscrypt.isSupported()) {
+      assertThat(prehashResponse.getErr()).isNotEmpty();
+      return;
+    }
+    assertThat(prehashResponse.getErr()).isEmpty();
+
+    SignPrehashResponse signResponse =
+        signPrehashStub.signPrehash(
+            SignPrehashRequest.newBuilder()
+                .setPrivateAnnotatedKeyset(
+                    AnnotatedKeyset.newBuilder()
+                        .setSerializedKeyset(genResponse.getKeyset())
+                        .build())
+                .setPrehash(prehashResponse.getPrehash())
+                .build());
+    assertThat(signResponse.getErr()).isEmpty();
+
+    byte[] publicKeyset = pubResponse.getPublicKeyset().toByteArray();
+    byte[] signature = signResponse.getSignature().toByteArray();
+    SignatureVerifyResponse verifyResponse =
+        signatureVerify(signatureStub, publicKeyset, signature, data);
+    assertThat(verifyResponse.getErr()).isEmpty();
+
+    SignatureVerifyResponse badVerifyResponse =
+        signatureVerify(signatureStub, publicKeyset, signature, "some other data".getBytes(UTF_8));
+    assertThat(badVerifyResponse.getErr()).isNotEmpty();
+  }
+
+  @Test
+  public void signPrehashComputePrehash_failsOnBadKeyset() throws Exception {
     ComputePrehashResponse response =
         signPrehashStub.computePrehash(
             ComputePrehashRequest.newBuilder()
                 .setPublicAnnotatedKeyset(
                     AnnotatedKeyset.newBuilder()
-                        .setSerializedKeyset(ByteString.copyFrom("some keyset", UTF_8)))
-                .setData(ByteString.copyFrom("some data", UTF_8))
+                        .setSerializedKeyset(ByteString.copyFromUtf8("bad keyset"))
+                        .build())
+                .setData(ByteString.copyFromUtf8("some data"))
                 .build());
-    assertThat(response.getErr()).contains("Unimplemented in Java");
+    assertThat(response.getErr()).isNotEmpty();
   }
 
   @Test
-  public void signPrehashSignPrehash_returnsError() throws Exception {
+  public void signPrehashSignPrehash_failsOnBadKeyset() throws Exception {
     SignPrehashResponse response =
         signPrehashStub.signPrehash(
             SignPrehashRequest.newBuilder()
                 .setPrivateAnnotatedKeyset(
                     AnnotatedKeyset.newBuilder()
-                        .setSerializedKeyset(ByteString.copyFrom("some keyset", UTF_8)))
-                .setPrehash(ByteString.copyFrom("some prehash", UTF_8))
+                        .setSerializedKeyset(ByteString.copyFromUtf8("bad keyset"))
+                        .build())
+                .setPrehash(ByteString.copyFromUtf8("some prehash"))
                 .build());
-    assertThat(response.getErr()).contains("Unimplemented in Java");
+    assertThat(response.getErr()).isNotEmpty();
   }
 
   @Test

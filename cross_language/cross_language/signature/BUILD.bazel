@@ -62,6 +62,17 @@ py_library(
 )
 
 py_library(
+    name = "external_mu_mldsa_support",
+    srcs = ["external_mu_mldsa_support.py"],
+    deps = [
+        ":mldsa_keys",
+        "//cross_language/util:_primitives",
+        "//cross_language/util:testing_servers",
+        "@tink_py//tink:tink_python",
+    ],
+)
+
+py_library(
     name = "mldsa_keys",
     srcs = ["mldsa_keys.py"],
     deps = [
@@ -150,6 +161,7 @@ py_test(
     name = "external_mu_mldsa_consistency_test",
     srcs = ["external_mu_mldsa_consistency_test.py"],
     deps = [
+        ":external_mu_mldsa_support",
         ":mldsa_keys",
         requirement("absl-py"),
         "//cross_language/util:_primitives",
