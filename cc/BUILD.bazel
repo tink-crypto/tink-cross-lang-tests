@@ -81,8 +81,6 @@ cc_test(
         "@googletest//:gtest_main",
         "@tink_cc//tink:binary_keyset_reader",
         "@tink_cc//tink:binary_keyset_writer",
-        "@tink_cc//tink:json_keyset_reader",
-        "@tink_cc//tink:json_keyset_writer",
         "@tink_cc//tink:keyset_handle",
         "@tink_cc//tink/aead:aead_key_templates",
         "@tink_cc//tink/config:key_gen_config_2026",
