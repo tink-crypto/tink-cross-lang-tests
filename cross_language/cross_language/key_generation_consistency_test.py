@@ -64,6 +64,7 @@ SUCCEEDS_BUT_SHOULD_FAIL = [
     ('HkdfPrfKey(32,SHA224)', 'java'),
     ('HkdfPrfKey(32,SHA384)', 'java'),
     ('AesSivKey(32)', 'java'),
+    ('AesSivKey(32)', 'cc'),
 ]
 
 # Test cases that fail in a language but should succeed
