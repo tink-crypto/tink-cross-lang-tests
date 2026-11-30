@@ -57,6 +57,7 @@ SUCCEEDS_BUT_SHOULD_FAIL = [
     ('JwtHmacKey(47,HS384,RAW)', 'java'),
     ('JwtHmacKey(63,HS512,RAW)', 'java'),
     ('AesCmacKey(16,16)', 'java'),
+    ('AesCmacKey(16,16)', 'cc'),
     ('AesCmacPrfKey(16)', 'java'),
     ('AesCmacPrfKey(16)', 'cc'),
     ('HkdfPrfKey(16,SHA256)', 'java'),
