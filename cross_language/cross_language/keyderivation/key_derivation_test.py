@@ -19,6 +19,7 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import tink
 from tink import aead
+from tink import hybrid
 from tink import prf
 from tink import secret_key_access
 
@@ -80,6 +81,7 @@ NOT_YET_SUPPORTED_LANGUAGES_BY_TEMPLATE_NAME = {
 def setUpModule():
   testing_servers.start('key_derivation')
   aead.register()
+  hybrid.register()
 
 
 def tearDownModule():
@@ -281,6 +283,43 @@ class TestingServersTest(parameterized.TestCase):
     primitive2 = handle2.primitive(aead.Aead)
     with self.assertRaises(tink.TinkError):
       primitive2.decrypt(ciphertext, b'ad')
+
+  @parameterized.parameters(
+      ('cc', 'cc'),
+      ('cc', 'go'),
+      ('go', 'cc'),
+      ('go', 'go'),
+  )
+  def test_derive_hybrid_keyset(self, enc_lang, dec_lang):
+    template = prf_based_deriver_template(
+        prf.prf_key_templates.HKDF_SHA256,
+        hybrid.hybrid_key_templates.X_WING_HKDF_SHA256_HKDF_SHA256_AES_256_GCM,
+    )
+    keyset = testing_servers.new_keyset(enc_lang, template)
+
+    enc_handle = testing_servers.keyset_deriver(
+        enc_lang, keyset
+    ).derive_keyset(b'salt')
+    enc_primitive = enc_handle.public_keyset_handle().primitive(
+        hybrid.HybridEncrypt
+    )
+    ciphertext = enc_primitive.encrypt(b'plaintext', b'context_info')
+
+    dec_handle = testing_servers.keyset_deriver(
+        dec_lang, keyset
+    ).derive_keyset(b'salt')
+    dec_primitive = dec_handle.primitive(hybrid.HybridDecrypt)
+    self.assertEqual(
+        dec_primitive.decrypt(ciphertext, b'context_info'), b'plaintext'
+    )
+
+    # Decrypting with a HybridDecrypt from a different salt fails.
+    other_handle = testing_servers.keyset_deriver(
+        dec_lang, keyset
+    ).derive_keyset(b'salt2')
+    other_primitive = other_handle.primitive(hybrid.HybridDecrypt)
+    with self.assertRaises(tink.TinkError):
+      other_primitive.decrypt(ciphertext, b'context_info')
 
   def test_primitive_creation_with_non_key_derivation_keyset_fails(self):
     keyset = test_keys.new_or_stored_keyset(

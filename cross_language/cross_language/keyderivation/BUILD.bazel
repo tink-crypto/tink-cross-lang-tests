@@ -19,6 +19,7 @@ py_test(
         "//cross_language/util/test_keys",
         "@tink_py//tink:tink_python",
         "@tink_py//tink/aead",
+        "@tink_py//tink/hybrid",
         "@tink_py//tink/prf",
         "@tink_py//tink/proto:aes_ctr_hmac_aead_py_pb2",
         "@tink_py//tink/proto:prf_based_deriver_py_pb2",
