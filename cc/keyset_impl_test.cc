@@ -183,7 +183,7 @@ TEST_F(KeysetImplTest, FromJsonSuccess) {
   KeysetFromJsonResponse from_response;
   EXPECT_TRUE(keyset.FromJson(nullptr, &from_request, &from_response).ok());
   EXPECT_THAT(from_response.err(), IsEmpty());
-  std::string output = from_response.keyset();
+  [[maybe_unused]] std::string output = from_response.keyset();
 
   auto reader_result = BinaryKeysetReader::New(from_response.keyset());
   EXPECT_TRUE(reader_result.ok());
@@ -209,7 +209,7 @@ TEST_F(KeysetImplTest, ToFromJsonSuccess) {
   KeysetFromJsonResponse from_response;
   EXPECT_TRUE(keyset.FromJson(nullptr, &from_request, &from_response).ok());
   EXPECT_THAT(from_response.err(), IsEmpty());
-  std::string output = from_response.keyset();
+  [[maybe_unused]] std::string output = from_response.keyset();
   EXPECT_THAT(from_response.keyset(), Eq(*private_keyset));
 }
 
