@@ -15,6 +15,7 @@
 """Test keys for HPKE."""
 
 import binascii
+import types
 from typing import Iterator, Tuple
 
 from tink.proto import hpke_pb2
@@ -219,21 +220,26 @@ def _wrong_version_keys() -> (
   yield ('PrivateKey And PublicKey Version 1', key)
 
 
+_NIST_CURVE_KEY_TAGS = types.MappingProxyType({
+    'basic_p256_key': ('b/361841214',),
+    'P256 key with P384 point (invalid)': ('b/480094023',),
+    'basic_p521_key': ('b/235861932',),
+    'P256 key with SHA512': ('b/235861932',),
+    'P521 key with SHA384': ('b/235861932',),
+})
+
+
 def hpke_private_keys() -> Iterator[test_key.TestKey]:
   """Returns test keys for HPKE."""
 
   for (name, valid, proto_key) in _nist_curve_proto_keys():
-    if name == 'basic_p256_key':
-      tags = ['b/361841214']
-    else:
-      tags = ['b/235861932']
     yield test_key.TestKey(
         test_name=name,
         type_url=_PRIVATE_TYPE_URL,
         serialized_value=proto_key.SerializeToString(),
         key_material_type=tink_pb2.KeyData.KeyMaterialType.ASYMMETRIC_PRIVATE,
         valid=valid,
-        tags=tags,
+        tags=list(_NIST_CURVE_KEY_TAGS.get(name, ())),
     )
 
   yield test_key.TestKey(
@@ -267,17 +273,13 @@ def hpke_public_keys() -> Iterator[test_key.TestKey]:
   """Returns test keys for HPKE."""
 
   for (name, valid, proto_key) in _nist_curve_proto_keys():
-    if name == 'basic_p256_key':
-      tags = ['b/361841214']
-    else:
-      tags = ['b/235861932']
     yield test_key.TestKey(
         test_name=name,
         type_url=_PUBLIC_TYPE_URL,
         serialized_value=proto_key.public_key.SerializeToString(),
         key_material_type=tink_pb2.KeyData.KeyMaterialType.ASYMMETRIC_PUBLIC,
         valid=valid,
-        tags=tags,
+        tags=list(_NIST_CURVE_KEY_TAGS.get(name, ())),
     )
 
   yield test_key.TestKey(

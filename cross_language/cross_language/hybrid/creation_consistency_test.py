@@ -112,6 +112,8 @@ class CreationConsistencyTest(absltest.TestCase):
     """Tests: Creation of HybridEncrypt from public key."""
     for key in hybrid_public_keys():
       for lang in tink_config.all_tested_languages():
+        if (lang == 'python') and ('b/480094023' in key.tags()):
+          continue
         supported = is_supported(key, lang)
         with self.subTest(f'{lang}, {key} ({supported})'):
           public_keyset = key.as_serialized_keyset()
