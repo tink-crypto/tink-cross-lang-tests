@@ -97,6 +97,10 @@ FAILS_BUT_SHOULD_SUCCEED = [
      'java'),
     ('EciesAeadHkdfPrivateKey(CURVE25519,UNCOMPRESSED,SHA512,AesGcmKey(16))',
      'go'),
+    # Tink Go intentionally rejects RSA-SSA-PSS proto serialization and parsing
+    # with salt length 0 because Go's crypto/rsa interprets salt length 0 as
+    # PSSSaltLengthAuto.
+    ('RsaSsaPssPrivateKey(SHA256,SHA256,0,2048,65537)', 'go'),
 ]
 
 HASH_TYPES = [
