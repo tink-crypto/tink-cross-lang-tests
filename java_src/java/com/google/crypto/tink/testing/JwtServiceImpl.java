@@ -399,7 +399,6 @@ public final class JwtServiceImpl extends JwtImplBase {
               .build();
     } catch (GeneralSecurityException | IOException e) {
       response = JwtFromJwkSetResponse.newBuilder().setErr(e.toString()).build();
-      return;
     }
     responseObserver.onNext(response);
     responseObserver.onCompleted();
